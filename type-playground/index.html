@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Type Playground</title>
+  <meta name="description" content="Shake your phone to feed a small black creature with characters. When it is full, it bursts into a typeface specimen poster.">
+  <!-- Adobe Fonts web kit yqv5mhk: nine regular (400) faces, licensed for web use. -->
+  <link rel="stylesheet" id="kit" href="https://use.typekit.net/yqv5mhk.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game" class="screen" aria-label="Type Playground game">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <p id="hint" class="hint" aria-live="polite">Loading typefaces…</p>
+    <div class="controls">
+      <button id="motionBtn" type="button" hidden>Enable motion</button>
+      <button id="shakeBtn" type="button" hidden>Shake</button>
+    </div>
+  </main>
+
+  <section id="posterScreen" class="screen poster-screen" hidden aria-label="Typeface specimen poster">
+    <div class="stage" id="stage">
+      <article class="poster" id="poster">
+        <div class="sheet">
+          <div class="p-specimen" id="pSpecimen"></div>
+          <div class="p-comp" id="pCompA" aria-hidden="true">
+            <span data-g="~"  style="--x:2;  --y:2;  --s:120; --r:0"></span>
+            <span data-g="~"  style="--x:42; --y:2;  --s:120; --r:0"></span>
+            <span data-g="@"  style="--x:6;  --y:34; --s:84;  --r:0"></span>
+            <span data-g="@"  style="--x:56; --y:34; --s:84;  --r:0"></span>
+            <span data-g="!"  style="--x:40; --y:50; --s:120; --r:0"></span>
+            <span data-g="*"  style="--x:4;  --y:74; --s:72;  --r:0"></span>
+            <span data-g="="  style="--x:32; --y:66; --s:110; --r:0"></span>
+            <span data-g="*"  style="--x:74; --y:74; --s:72;  --r:0"></span>
+          </div>
+          <div class="p-comp" id="pCompB" aria-hidden="true">
+            <span data-g="////" style="--x:4;  --y:0;  --s:120; --r:0"></span>
+            <span data-g="^"  style="--x:8;  --y:34; --s:110; --r:0"></span>
+            <span data-g="^"  style="--x:52; --y:34; --s:110; --r:0"></span>
+            <span data-g="&amp;" style="--x:38; --y:44; --s:72;  --r:0"></span>
+            <span data-g="{"  style="--x:30; --y:66; --s:120; --r:-90"></span>
+            <span data-g=")"  style="--x:84; --y:30; --s:110; --r:0"></span>
+          </div>
+          <h1 class="p-title" id="pTitle"></h1>
+          <p class="p-sub" id="pSub"></p>
+          <div class="p-history">
+            <p class="p-label">History</p>
+            <p id="pHistory"></p>
+          </div>
+          <div class="p-apps">
+            <p class="p-label">Recommended applications</p>
+            <p id="pApps"></p>
+          </div>
+        </div>
+      </article>
+    </div>
+    <div class="poster-controls">
+      <button id="replayBtn" type="button">Replay</button>
+      <button id="saveBtn" type="button">Save PDF</button>
+    </div>
+    <p class="note" id="note"></p>
+  </section>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
