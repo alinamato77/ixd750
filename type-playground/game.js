@@ -7,7 +7,7 @@ const DISC_R = GLYPH_PX * 0.78;    // collected disc radius, fixed
 const GLYPH_R = GLYPH_PX * 0.45;   // collision radius of an unconverted character
 const CREATURE_R0 = 22;            // start radius; max radius = 2 × R0 (diameter never exceeds 2× original)
 const CREATURE_RMAX = CREATURE_R0 * 2;
-const FINISH_SHARE = 0.9;          // ending starts when 90 % of characters are converted
+const FINISH_SHARE = 0.7;          // ending starts when 70 % of characters are converted
 const G = 1600;                    // px/s² at 90° tilt
 const T_STRAIN = 1000, T_OVERLOAD = 2000, T_STACKS = 3000, T_RECOMPOSE = 900;   // whole ending sequence = 3 s
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
