@@ -2,7 +2,7 @@
 
 Tilt and shake the phone. Gravity, inertia and collisions act on the black creature **and** every background character: tilt and everything rolls and piles up; shake and everything is thrown along the shake, bounces off the edges, spins and collides. When the creature touches a character it becomes a white character on a solid palette disc (no outline); discs keep colliding and can stack. The creature grows smoothly to at most 2× its original diameter, and its eyes turn `> <` whenever it hits an edge.
 
-When 90 % of the characters are converted, the 3-second ending runs: 0–1 s trembling with `> <` while every character is pulled toward the creature, 1–2 s `× ×`, 2–3 s the creature bursts and the characters fly into four stacks. The four stacks then burst and redistribute over the poster's four sections (facial expression, title, history, recommended applications), and the static A4 poster replaces them. Only positions and rotations animate; character size never changes.
+When 70 % of the characters are converted, the 3-second ending runs: 0–1 s trembling with `> <` while every character is pulled toward the creature, 1–2 s `× ×`, 2–3 s the creature bursts and the characters fly into four stacks. The four stacks then burst and redistribute over the poster's four sections (facial expression, title, history, recommended applications), and the static A4 poster replaces them. Only positions and rotations animate; character size never changes.
 
 Live: https://alinamato77.github.io/ixd750/type-playground/
 
