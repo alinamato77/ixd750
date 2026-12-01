@@ -46,4 +46,4 @@ No runtime AI. The history and applications text is a reviewed local paragraph p
 - Desktop Chrome, localhost, simulated sensor events: tilt makes the creature and ~700 characters roll and pile against the edge; the Shake button throws everything; physics step ≈ 1–9 ms and drawing ≈ 2 ms per frame for ~700 characters.
 - Ending order verified: STRAIN → OVERLOAD → EXPLOSION (four stacks) → RECOMPOSE → POSTER; creature radius ends at exactly 2× the start radius. Replay resets everything.
 - All 9 posters fit at full sizes (title 48, name 30, history 10, applications 8 pt).
-- **Not yet tested:** real-phone tilt/shake over HTTPS (iOS permission flow, Android). Test on a device before submitting.
+- Real iPhone over HTTPS (2026-12-01): motion permission prompt and shake confirmed working by the author.
