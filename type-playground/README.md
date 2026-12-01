@@ -30,7 +30,8 @@ Fonts are served by Adobe Fonts under the kit's domain list (`alinamato77.github
 
 ## Input
 - Tilt (`deviceorientation`) sets the direction of gravity. The angle the phone is held at when the round starts counts as level.
-- Shake (`devicemotion`): acceleration spikes throw the creature and all characters the opposite way (inertia). Short buzz on edge hits (Android).
+- Shake (`devicemotion`): the creature follows the phone's acceleration continuously (thrown the opposite way, like a ball in a box) and is lighter and livelier than the characters, which only react to shake peaks and more weakly. Short buzz on edge hits (Android).
+- Add `?debug` to the URL to see live sensor readings (event count, shake, tilt) on screen.
 - iOS shows an **Enable motion** button for the permission prompt.
 - Fallback (denied/unsupported/desktop): the **Shake** button (three alternating left–right shakes), dragging the creature, or holding arrow keys to tilt.
 - `prefers-reduced-motion`: no trembling or particle flight; a short cross-fade to the poster.

@@ -15,7 +15,7 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const coarse = matchMedia("(pointer: coarse)").matches;
 
 // inverse masses: the creature is heavy, characters are light
-const INV_GLYPH = 1, INV_DISC = 0.8, INV_CREATURE = 0.06;
+const INV_GLYPH = 1, INV_DISC = 0.8, INV_CREATURE = 0.03;   // creature ploughs through crowds
 const E_PAIR = 0.25, E_WALL = 0.35;
 
 // ---------- DOM ----------
@@ -39,7 +39,9 @@ let motionSource = "none";
 let motionNeedsTap = false;
 const tilt = { x: 0, y: 0, base: null };        // degrees in screen axes; base = neutral holding angle
 const keyTilt = { x: 0, y: 0 };                 // arrow keys tilt on desktop
-const shake = { gx: 0, gy: 0, last: 0 };
+const shake = { gx: 0, gy: 0, last: 0, ax: 0, ay: 0, t: 0, events: 0 };   // ax/ay: smoothed screen-axis shake (m/s²)
+const CREATURE_SHAKE = 550;   // px/s² per m/s²: the creature follows every shake continuously
+const GLYPH_SHAKE = 0.35;     // background characters react to shake peaks only, and less
 const scripted = [];                            // queued Shake-button kicks
 let wallHit = -1e9;                             // last time the creature hit an edge (eyes > <)
 const drag = { active: false, x: 0, y: 0, id: null };
@@ -94,7 +96,7 @@ function scatterGlyphs() {
 function newRound() {
   face = loadedFaces[Math.floor(Math.random() * loadedFaces.length)];
   document.documentElement.style.setProperty("--face", `"${face.css}"`);
-  collected = 0; burst = null; discFade = 0; sections = null; scripted.length = 0; tilt.base = null; wallHit = -1e9;
+  collected = 0; burst = null; discFade = 0; shake.ax = shake.ay = 0; sections = null; scripted.length = 0; tilt.base = null; wallHit = -1e9;
   creature = { x: W / 2, y: H * 0.72, vx: 0, vy: 0, r: CREATURE_R0, inv: INV_CREATURE, look: { x: 0, y: 0 } };
   scatterGlyphs();
   state = "READY";
@@ -148,17 +150,27 @@ function onMotion(e) {
   } else return;
   markDevice();
   const v = toScreen(ax, ay), m = Math.hypot(v.x, v.y), now = performance.now();
-  if (m > 7 && now - shake.last > 90) {
+  shake.events++; shake.t = now;
+  // continuous, smoothed signal drives the creature (it is thrown opposite to the phone's acceleration)
+  const lim = m > 25 ? 25 / m : 1;
+  shake.ax += (-v.x * lim - shake.ax) * 0.5; shake.ay += (-v.y * lim - shake.ay) * 0.5;
+  if (m > 2.5 && state === "READY") state = "FEEDING";
+  // peaks kick the background characters (weaker, so the creature moves through them)
+  if (m > 6 && now - shake.last > 80) {
     shake.last = now;
-    const k = Math.min(m, 30) * 45 / m;
-    kickAll(-v.x * k, -v.y * k);
+    const k = Math.min(m, 30) * 45 * GLYPH_SHAKE / m;
+    kickGlyphs(-v.x * k, -v.y * k);
   }
 }
 
 // One impulse for the whole scene: characters follow the movement with some variation and spin.
-function kickAll(ix, iy) {
+function kickAll(ix, iy) {          // Shake button: creature gets the stronger push
   if (!playing()) return;
-  creature.vx += ix * 0.8; creature.vy += iy * 0.8;
+  creature.vx += ix * 1.6; creature.vy += iy * 1.6;
+  kickGlyphs(ix * 0.6, iy * 0.6);
+}
+function kickGlyphs(ix, iy) {
+  if (!playing()) return;
   for (const g of glyphs) {
     const j = 0.75 + Math.random() * 0.5;
     g.vx += ix * j + (Math.random() - 0.5) * 120; g.vy += iy * j + (Math.random() - 0.5) * 120;
@@ -173,14 +185,17 @@ function enableSensors() {
 }
 
 function requestMotion() {
+  // both asks start inside the tap; iOS grants motion and orientation together, so one "granted" is enough
   const asks = [DeviceMotionEvent.requestPermission()];
   if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function")
     asks.push(DeviceOrientationEvent.requestPermission());
-  Promise.all(asks).then((res) => {
+  Promise.allSettled(asks).then((res) => {
     motionNeedsTap = false;
-    if (res.every((r) => r === "granted")) enableSensors(); else motionSource = "fallback";
+    const ok = res.some((r) => r.status === "fulfilled" && r.value === "granted");
+    enableSensors();
+    if (!ok) motionSource = "fallback";
     setHint();
-  }).catch(() => { motionNeedsTap = false; motionSource = "fallback"; setHint(); });
+  });
 }
 
 function setupInput() {
@@ -289,9 +304,11 @@ function stepPhysics(dt) {
     g.x += g.vx * dt; g.y += g.vy * dt;
     g.w *= spin; g.rot += g.w * dt;
   }
-  let fx = gx, fy = gy;
+  // shake force: decays if sensor events stop arriving
+  if (now - shake.t > 120) { shake.ax *= 0.8; shake.ay *= 0.8; }
+  let fx = gx * 1.2 + shake.ax * CREATURE_SHAKE, fy = gy * 1.2 + shake.ay * CREATURE_SHAKE;
   if (drag.active) { fx += (drag.x - c.x) * 40 - c.vx * 8; fy += (drag.y - c.y) * 40 - c.vy * 8; }
-  const cd = Math.pow(0.5, dt);
+  const cd = Math.pow(0.6, dt);                                // lighter friction: livelier creature
   c.vx = (c.vx + fx * dt) * cd; c.vy = (c.vy + fy * dt) * cd;
   const vm = Math.hypot(c.vx, c.vy), vmax = 2400;
   if (vm > vmax) { c.vx *= vmax / vm; c.vy *= vmax / vm; }
@@ -562,6 +579,16 @@ function drawBurst(now) {
   }
 }
 
+const debug = new URLSearchParams(location.search).has("debug");
+function drawDebug() {
+  ctx.font = "11px ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+  const lines = [`source ${motionSource}  events ${shake.events}`, `shake ${shake.ax.toFixed(1)}, ${shake.ay.toFixed(1)} m/s²`,
+    `tilt ${tilt.x.toFixed(0)}°, ${tilt.y.toFixed(0)}°  base ${tilt.base == null ? "-" : tilt.base.toFixed(0)}`,
+    `state ${state}  ${collected}/${need}`];
+  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillRect(6, 40, 230, lines.length * 14 + 6);
+  ctx.fillStyle = "#000"; lines.forEach((l, i) => ctx.fillText(l, 10, 43 + i * 14));
+}
+
 function frame(now) {
   const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
   if (playing()) { stepPhysics(dt / 2); if (playing()) stepPhysics(dt / 2); }
@@ -572,6 +599,7 @@ function frame(now) {
     drawGlyphs();
     if (burst) drawBurst(now);
     else drawCreature(now);
+    if (debug) drawDebug();
   }
   requestAnimationFrame(frame);
 }
