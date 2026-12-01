@@ -48,7 +48,6 @@ export function renderPoster(face, accent) {
     history: fitVar(document.querySelector(".p-history"), "--fs", 10, 9, 0.25, overY),
     applications: fitVar(document.querySelector(".p-apps"), "--fs", 8, 7, 0.25, overY),
     compA: fitComposition($("pCompA")),
-    compB: fitComposition($("pCompB")),
   };
   window.__posterFit = report;
   return report;
