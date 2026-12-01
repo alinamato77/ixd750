@@ -29,7 +29,11 @@ let overloadStart = 0;
 let burst = null;
 let motionSource = "none";
 let motionNeedsTap = false;      // iOS-style permission prompt available and not yet granted
-const acc = { x: 0, y: 0, gx: 0, gy: 0, hasGravityFree: false };
+const tilt = { x: 0, y: 0, base: null };          // degrees, screen axes; base = neutral holding angle
+const shake = { gx: 0, gy: 0, lastKick: 0 };      // gravity estimate for high-pass, kick cooldown
+const scripted = [];                              // queued impulses from the Shake button
+let hitFlash = 0;                                 // time of last hard wall hit (eyes squint)
+const coarse = matchMedia("(pointer: coarse)").matches;
 const drag = { active: false, x: 0, y: 0, id: null };
 let last = performance.now();
 let raf = 0;
@@ -79,14 +83,14 @@ function scatterGlyphs() {
       x, y, rot: (Math.random() - 0.5) * 1.4, color: null,
     });
   }
-  // the creature must be able to finish: target ≤ 40 % of glyphs, ≥ 20
-  target = Math.max(20, Math.min(90, Math.round(glyphs.length * 0.3)));
+  // about half the field must be eaten; the rest stays reachable so a round can always finish
+  target = Math.max(30, Math.round(glyphs.length * 0.5));
 }
 
 function newRound() {
   face = loadedFaces[Math.floor(Math.random() * loadedFaces.length)];
   document.documentElement.style.setProperty("--face", `"${face.css}"`);
-  collected = 0; colorCounts = new Map(); burst = null;
+  collected = 0; colorCounts = new Map(); burst = null; scripted.length = 0; tilt.base = null;
   creature = { x: W / 2, y: H * 0.72, vx: 0, vy: 0, r: CREATURE_R0, look: { x: 0, y: 0 } };
   scatterGlyphs();
   state = "READY";
@@ -97,118 +101,171 @@ function newRound() {
 }
 
 function setHint() {
-  const fallback = motionSource !== "device";
-  hint.innerHTML = state === "READY" || state === "FEEDING"
-    ? `<span>Shake to feed${fallback ? " · or drag" : ""}</span>` : "";
   const playing = state === "READY" || state === "FEEDING";
-  shakeBtn.hidden = !(fallback && playing);
-  if (!playing) motionBtn.hidden = true;
-  else if (motionNeedsTap && motionSource !== "device") motionBtn.hidden = false;
+  const device = motionSource === "device";
+  hint.innerHTML = playing
+    ? `<span>${device ? "Tilt to roll · shake left–right to bounce" : "Shake to feed · or drag"}</span>` : "";
+  shakeBtn.hidden = !playing;                       // always-available non-shake fallback
+  motionBtn.hidden = !(playing && motionNeedsTap && !device);
 }
 
 // ---------- input ----------
+function screenAngle() {
+  return ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * Math.PI / 180;
+}
+// device-frame (x right, y toward top of phone) → screen-frame (x right, y down)
+function toScreen(dx, dy) {
+  const a = screenAngle();
+  return { x: dx * Math.cos(a) + dy * Math.sin(a), y: -(-dx * Math.sin(a) + dy * Math.cos(a)) };
+}
+
+function markDevice() {
+  if (motionSource !== "device") { motionSource = "device"; motionNeedsTap = false; setHint(); }
+}
+
+// Tilt (gravity sensing): the creature rolls downhill like a ball in a tray.
+function onOrientation(e) {
+  if (e.beta == null || e.gamma == null) return;
+  markDevice();
+  if (tilt.base == null) tilt.base = Math.max(0, Math.min(70, e.beta));   // how the phone is being held
+  const gamma = Math.max(-60, Math.min(60, e.gamma));
+  const beta = Math.max(-60, Math.min(60, e.beta - tilt.base));
+  // gamma: right side down → positive; beta: top tipped toward you → positive (roll down the screen)
+  const v = toScreen(gamma, -beta);
+  tilt.x += (v.x - tilt.x) * 0.3; tilt.y += (v.y - tilt.y) * 0.3;
+}
+
+// Shake: sharp, gravity-free acceleration spikes kick the creature the opposite way
+// (inertia: shove the phone right and the creature slams into the left wall).
 function onMotion(e) {
   const a = e.acceleration, g = e.accelerationIncludingGravity;
   let ax, ay;
-  if (a && a.x != null) { ax = a.x; ay = a.y; acc.hasGravityFree = true; }
+  if (a && a.x != null) { ax = a.x; ay = a.y; }
   else if (g && g.x != null) {
-    // high-pass: remove slowly varying gravity
-    acc.gx += (g.x - acc.gx) * 0.1; acc.gy += (g.y - acc.gy) * 0.1;
-    ax = g.x - acc.gx; ay = g.y - acc.gy;
+    shake.gx += (g.x - shake.gx) * 0.1; shake.gy += (g.y - shake.gy) * 0.1;
+    ax = g.x - shake.gx; ay = g.y - shake.gy;
   } else return;
-  if (motionSource !== "device") { motionSource = "device"; setHint(); }
-  // device axes → screen axes, respecting orientation
-  const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * Math.PI / 180;
-  const sx = ax * Math.cos(ang) + ay * Math.sin(ang);
-  const sy = -(-ax * Math.sin(ang) + ay * Math.cos(ang));
-  // smoothing
-  acc.x += (sx - acc.x) * 0.35; acc.y += (sy - acc.y) * 0.35;
+  markDevice();
+  const v = toScreen(ax, ay);
+  const now = performance.now();
+  const m = Math.hypot(v.x, v.y);
+  if (m > 7 && now - shake.lastKick > 90) {
+    shake.lastKick = now;
+    const k = Math.min(m, 30) * 70 / m;
+    kick(-v.x * k, -v.y * k * 0.6);
+  }
 }
 
-function enableDeviceMotion() {
+function kick(ix, iy) {
+  if (!(state === "READY" || state === "FEEDING")) return;    // ignored after overload
+  creature.vx += ix; creature.vy += iy;
+}
+
+function enableSensors() {
+  window.addEventListener("deviceorientation", onOrientation);
   window.addEventListener("devicemotion", onMotion);
 }
 
-async function requestMotion() {
-  try {
-    const res = await DeviceMotionEvent.requestPermission();
+function requestMotion() {
+  // call both synchronously inside the tap so iOS treats them as one user gesture
+  const asks = [DeviceMotionEvent.requestPermission()];
+  if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function")
+    asks.push(DeviceOrientationEvent.requestPermission());
+  Promise.all(asks).then((res) => {
     motionNeedsTap = false;
-    if (res === "granted") { enableDeviceMotion(); motionBtn.hidden = true; }
-    else { motionBtn.hidden = true; motionSource = "fallback"; setHint(); }
-  } catch { motionBtn.hidden = true; motionSource = "fallback"; setHint(); }
+    if (res.every((r) => r === "granted")) enableSensors();
+    else motionSource = "fallback";
+    setHint();
+  }).catch(() => { motionNeedsTap = false; motionSource = "fallback"; setHint(); });
 }
 
 function setupInput() {
   if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
-    motionNeedsTap = true; motionBtn.hidden = false;   // iOS: permission must come from a tap
+    motionNeedsTap = coarse;                          // iOS: permission must come from a tap (phones only)
     motionBtn.addEventListener("click", requestMotion);
-  } else if ("DeviceMotionEvent" in window) {
-    enableDeviceMotion();
   }
-  motionSource = "fallback"; setHint();   // until real motion data arrives
+  enableSensors();                                    // events start arriving once allowed (iOS) or right away
+  motionSource = "fallback"; setHint();               // until real sensor data arrives
 
-  shakeBtn.addEventListener("click", () => simulateShake());
+  shakeBtn.addEventListener("click", simulateShake);
   canvas.addEventListener("pointerdown", (e) => {
     if (!(state === "READY" || state === "FEEDING")) return;
     drag.active = true; drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY;
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
   canvas.addEventListener("pointermove", (e) => { if (drag.active && e.pointerId === drag.id) { drag.x = e.clientX; drag.y = e.clientY; } });
   const end = (e) => { if (e.pointerId === drag.id) drag.active = false; };
   canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
   window.addEventListener("keydown", (e) => {
     const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (k && (state === "READY" || state === "FEEDING")) { creature.vx += k[0] * 260; creature.vy += k[1] * 260; e.preventDefault(); }
+    if (k && (state === "READY" || state === "FEEDING")) { kick(k[0] * 700, k[1] * 700); e.preventDefault(); }
   });
   $("replayBtn").addEventListener("click", () => { newRound(); });
   $("saveBtn").addEventListener("click", () => window.print());
   window.addEventListener("resize", resize);
+  screen.orientation && screen.orientation.addEventListener("change", () => { tilt.base = null; });
 }
 
+// Shake button = a scripted left–right shake: three alternating kicks that bounce the creature wall to wall.
 function simulateShake() {
   if (!(state === "READY" || state === "FEEDING")) return;
-  const a = Math.random() * Math.PI * 2, s = 380 + Math.random() * 260;
-  creature.vx += Math.cos(a) * s; creature.vy += Math.sin(a) * s;
+  const now = performance.now();
+  const dir = Math.random() < 0.5 ? -1 : 1;
+  const vy = (Math.random() - 0.5) * 500;
+  for (let i = 0; i < 3; i++) scripted.push({ t: now + i * 220, ix: dir * (i % 2 ? -1 : 1) * 480, iy: i === 0 ? vy : (Math.random() - 0.5) * 200 });
 }
 
 // ---------- simulation ----------
 function clampCreature() {
-  const r = creature.r;
+  const r = creature.r, e = 0.72;                  // restitution: walls bounce the creature back
   const minX = Math.min(r, W / 2), maxX = Math.max(W - r, W / 2);
   const minY = Math.min(r, H / 2), maxY = Math.max(H - r, H / 2);
-  if (creature.x < minX) { creature.x = minX; creature.vx = Math.abs(creature.vx) * 0.5; }
-  if (creature.x > maxX) { creature.x = maxX; creature.vx = -Math.abs(creature.vx) * 0.5; }
-  if (creature.y < minY) { creature.y = minY; creature.vy = Math.abs(creature.vy) * 0.5; }
-  if (creature.y > maxY) { creature.y = maxY; creature.vy = -Math.abs(creature.vy) * 0.5; }
+  let hit = 0;
+  if (creature.x < minX) { creature.x = minX; hit = Math.max(hit, -creature.vx); creature.vx = Math.abs(creature.vx) * e; }
+  if (creature.x > maxX) { creature.x = maxX; hit = Math.max(hit, creature.vx); creature.vx = -Math.abs(creature.vx) * e; }
+  if (creature.y < minY) { creature.y = minY; hit = Math.max(hit, -creature.vy); creature.vy = Math.abs(creature.vy) * e; }
+  if (creature.y > maxY) { creature.y = maxY; hit = Math.max(hit, creature.vy); creature.vy = -Math.abs(creature.vy) * e; }
+  if (hit > 500) {
+    hitFlash = performance.now();
+    if (navigator.vibrate) try { navigator.vibrate(Math.min(30, hit / 50)); } catch {}
+  }
+}
+
+function segDist(x, y, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0;
+  return Math.hypot(x - (ax + dx * t), y - (ay + dy * t));
 }
 
 function radiusFor(n) {
   const t = Math.min(1, n / target);
-  return CREATURE_R0 + (maxRadius() - CREATURE_R0) * Math.pow(t, 0.75);
+  return CREATURE_R0 + (maxRadius() - CREATURE_R0) * Math.pow(t, 1.5);
 }
 
 function stepFeeding(dt) {
   const c = creature;
-  // shake → force (m/s² scaled to px/s²), bounded
-  const gain = 240;
-  let fx = acc.x * gain, fy = acc.y * gain;
-  const fm = Math.hypot(fx, fy), fmax = 6000;
-  if (fm > fmax) { fx *= fmax / fm; fy *= fmax / fm; }
-  acc.x *= Math.pow(0.02, dt); acc.y *= Math.pow(0.02, dt);   // decay between events
+  const px = c.x, py = c.y;
+  // scripted Shake-button kicks
+  const now = performance.now();
+  while (scripted.length && scripted[0].t <= now) { const k = scripted.shift(); c.vx += k.ix; c.vy += k.iy; }
+  // tilt → steady downhill force (px/s²)
+  let fx = Math.sin(tilt.x * Math.PI / 180) * 2600, fy = Math.sin(tilt.y * Math.PI / 180) * 2600;
   if (drag.active) { fx += (drag.x - c.x) * 40 - c.vx * 8; fy += (drag.y - c.y) * 40 - c.vy * 8; }
   c.vx += fx * dt; c.vy += fy * dt;
-  const damp = Math.pow(0.12, dt);                             // time-based damping
+  const damp = Math.pow(0.35, dt);                             // time-based rolling friction
   c.vx *= damp; c.vy *= damp;
-  const vmax = 1400, vm = Math.hypot(c.vx, c.vy);
+  const vmax = 2200, vm = Math.hypot(c.vx, c.vy);
   if (vm > vmax) { c.vx *= vmax / vm; c.vy *= vmax / vm; }
   c.x += c.vx * dt; c.y += c.vy * dt;
   clampCreature();
   if (vm > 30 && state === "READY") { state = "FEEDING"; }
 
   // collisions: count each glyph once
+  const reach = c.r + HIT_R;                                    // radius fixed for this frame (no cascade)
   for (const g of glyphs) {
     if (g.color) continue;
-    if (Math.hypot(g.x - c.x, g.y - c.y) < c.r + HIT_R) {
+    if (collected >= target) break;
+    if (segDist(g.x, g.y, px, py, c.x, c.y) < reach) {
       const col = PALETTE[Math.floor(Math.random() * PALETTE.length)];
       g.color = col.hex;
       colorCounts.set(col.hex, (colorCounts.get(col.hex) || 0) + 1);
@@ -244,7 +301,7 @@ function stepOverload(now) {
 
 function startExplosion(now) {
   state = "EXPLOSION";
-  const accent = pickAccent();
+  const accent = "#000";                                       // poster is black and white only
   posterScreen.style.transition = "none";
   posterScreen.hidden = false; posterScreen.style.opacity = 0;   // laid out but invisible
   renderPoster(face, accent);                                    // fit text to the fixed slots
@@ -291,12 +348,6 @@ function stepExplosion(now) {
   }
 }
 
-function pickAccent() {
-  let best = PALETTE[0].hex, n = -1;
-  for (const p of PALETTE) { const c = colorCounts.get(p.hex) || 0; if (c > n) { n = c; best = p.hex; } }
-  return best;
-}
-
 // ---------- drawing ----------
 function drawGlyphs() {
   ctx.font = `400 ${GLYPH_PX}px "${face.css}"`;
@@ -336,6 +387,8 @@ function drawCreature(now) {
     } else if (state === "OVERLOAD") {              // ×  ×
       const s = eyeR * 0.75;
       ctx.beginPath(); ctx.moveTo(ex - s, ey - s); ctx.lineTo(ex + s, ey + s); ctx.moveTo(ex + s, ey - s); ctx.lineTo(ex - s, ey + s); ctx.stroke();
+    } else if (now - hitFlash < 140) {             // bump: eyes squeeze shut for a moment
+      ctx.beginPath(); ctx.moveTo(ex - eyeR * 0.7, ey); ctx.lineTo(ex + eyeR * 0.7, ey); ctx.stroke();
     } else {
       ctx.beginPath(); ctx.ellipse(ex, ey, eyeR * 0.8, eyeR, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#000";
@@ -388,5 +441,5 @@ function frame(now) {
 })();
 
 // debug hook for testing (not used by the UI)
-window.__tp = { get state() { return state; }, get face() { return face && face.name; }, get collected() { return collected; }, get target() { return target; }, glyphPx: GLYPH_PX,
+window.__tp = { get state() { return state; }, get face() { return face && face.name; }, get collected() { return collected; }, get target() { return target; }, get pos() { return creature && { x: Math.round(creature.x), y: Math.round(creature.y), r: Math.round(creature.r) }; }, glyphPx: GLYPH_PX,
   feedAll() { for (const g of glyphs) if (!g.color) { creature.x = g.x; creature.y = g.y; stepFeeding(0.001); if (state !== "READY" && state !== "FEEDING") break; } } };
