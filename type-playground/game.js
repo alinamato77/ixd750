@@ -9,7 +9,8 @@ const CREATURE_R0 = 22;            // start radius; max radius = 2 × R0 (diamet
 const CREATURE_RMAX = CREATURE_R0 * 2;
 const FINISH_SHARE = 0.7;          // ending starts when 70 % of characters are converted
 const G = 1600;                    // px/s² at 90° tilt
-const T_STRAIN = 1000, T_OVERLOAD = 2000, T_STACKS = 3000, T_RECOMPOSE = 900;   // whole ending sequence = 3 s
+const T_STRAIN = 1000, T_OVERLOAD = 2000, T_STACKS = 3000, T_RECOMPOSE = 1100;  // whole ending sequence = 3 s
+const T_FADE = 600, T_HOLD = 300;   // after arranging: disc colour fades away, characters turn black
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const coarse = matchMedia("(pointer: coarse)").matches;
 
@@ -33,6 +34,7 @@ let creature = null;
 let collected = 0, need = 1;
 let endStart = 0;
 let burst = null;
+let discFade = 0;                 // 0 = coloured discs + white characters, 1 = plain black characters
 let motionSource = "none";
 let motionNeedsTap = false;
 const tilt = { x: 0, y: 0, base: null };        // degrees in screen axes; base = neutral holding angle
@@ -92,7 +94,7 @@ function scatterGlyphs() {
 function newRound() {
   face = loadedFaces[Math.floor(Math.random() * loadedFaces.length)];
   document.documentElement.style.setProperty("--face", `"${face.css}"`);
-  collected = 0; burst = null; sections = null; scripted.length = 0; tilt.base = null; wallHit = -1e9;
+  collected = 0; burst = null; discFade = 0; sections = null; scripted.length = 0; tilt.base = null; wallHit = -1e9;
   creature = { x: W / 2, y: H * 0.72, vx: 0, vy: 0, r: CREATURE_R0, inv: INV_CREATURE, look: { x: 0, y: 0 } };
   scatterGlyphs();
   state = "READY";
@@ -364,11 +366,70 @@ function prepareSections() {
       g.hx = cx + Math.cos(a) * rad; g.hy = cy + Math.sin(a) * rad;
       g.hrot = (Math.random() - 0.5) * 0.8;
       g.scx = cx; g.scy = cy;
-      // distribution inside the section rectangle
+      // fallback: distribution inside the section rectangle
       const col = i % cols, row = Math.floor(i / cols);
       g.dx = r.x + (col + 0.5) * r.w / cols; g.dy = r.y + (row + 0.5) * r.h / rows;
     });
   }
+  // targets on the poster's black parts: each section's discs trace that section's shapes
+  const ink = posterInk(2);
+  for (const s of sections) {
+    const r = s.rect;
+    const mine = ink.filter((p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
+    const spots = spreadOver(mine, s.ids.length);
+    if (spots.length) s.ids.forEach((gi, i) => { glyphs[gi].dx = spots[i].x; glyphs[gi].dy = spots[i].y; });
+  }
+}
+
+// Rasterise the hidden poster's black parts (every character it prints) and return ink points,
+// so the discs can occupy only the black shapes and trace them.
+function posterInk(step) {
+  const sheet = document.querySelector(".sheet"), sr = sheet.getBoundingClientRect();
+  const w = Math.ceil(sr.width), h = Math.ceil(sr.height);
+  const off = document.createElement("canvas"); off.width = w; off.height = h;
+  const o = off.getContext("2d");
+  o.fillStyle = "#000"; o.textBaseline = "alphabetic";
+  const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement, cs = getComputedStyle(el);
+    o.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const upper = cs.textTransform === "uppercase";
+    const asc = o.measureText("Hg").fontBoundingBoxAscent;
+    const text = node.textContent;
+    for (let i = 0; i < text.length; i++) {
+      const ch = upper ? text[i].toUpperCase() : text[i];
+      if (!ch.trim()) continue;
+      range.setStart(node, i); range.setEnd(node, i + 1);
+      const r = range.getClientRects()[0]; if (!r || !r.width) continue;
+      o.fillText(ch, r.left - sr.left, r.top - sr.top + asc);
+    }
+  }
+  const data = o.getImageData(0, 0, w, h).data, pts = [];
+  for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step)
+    if (data[(y * w + x) * 4 + 3] > 128) pts.push({ x: x + sr.left, y: y + sr.top });
+  return pts;
+}
+
+// Spread n targets evenly over a set of ink points (greedy minimum spacing, then fill).
+function spreadOver(points, n) {
+  if (!points.length) return [];
+  const pool = points.slice().sort(() => Math.random() - 0.5);
+  let d = Math.sqrt(points.length * 4 / n) * 0.9, out = [];
+  while (d > 0.5) {
+    out = []; const grid = new Map(), cs = d;
+    for (const p of pool) {
+      const gx = Math.floor(p.x / cs), gy = Math.floor(p.y / cs); let ok = true;
+      for (let ox = -1; ox <= 1 && ok; ox++) for (let oy = -1; oy <= 1 && ok; oy++)
+        for (const q of grid.get((gx + ox) * 8192 + gy + oy) || []) if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 < d * d) { ok = false; break; }
+      if (!ok) continue;
+      out.push(p); const k = gx * 8192 + gy; (grid.get(k) || grid.set(k, []).get(k)).push(p);
+      if (out.length >= n) return out;
+    }
+    d *= 0.8;
+  }
+  while (out.length < n) out.push(pool[out.length % pool.length]);
+  return out;
 }
 
 const easeIn = (u) => u * u * u, easeOut = (u) => 1 - Math.pow(1 - u, 3);
@@ -417,14 +478,16 @@ function stepEnding(now) {
     return;
   }
   if (state === "RECOMPOSE") {
-    // each stack bursts and redistributes across its poster section
+    // each stack bursts and its characters settle onto the black parts of their poster section
     const u = Math.min(1, (now - burst.t1) / T_RECOMPOSE), e = easeInOut(u), m = 1 - e;
     for (const g of glyphs) {
       g.x = m * m * g.hx + 2 * m * e * g.cx2 + e * e * g.dx;
       g.y = m * m * g.hy + 2 * m * e * g.cy2 + e * e * g.dy;
       g.rot = g.hrot * m;
     }
-    if (u >= 1) finish();
+    // then the disc colour fades away and the characters turn black, sitting on the poster's shapes
+    discFade = Math.max(0, Math.min(1, (now - burst.t1 - T_RECOMPOSE) / T_FADE));
+    if (now - burst.t1 >= T_RECOMPOSE + T_FADE + T_HOLD) finish();
   }
 }
 
@@ -442,9 +505,12 @@ function drawGlyphs() {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (const g of glyphs) {
     ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.rot);
-    if (g.color) {
+    if (g.color && discFade < 1) {
+      ctx.globalAlpha = 1 - discFade;
       ctx.fillStyle = g.color; ctx.beginPath(); ctx.arc(0, 0, DISC_R, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff";
+      ctx.globalAlpha = 1;
+      const v = Math.round(255 * (1 - discFade));            // white → black
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
     } else ctx.fillStyle = "#000";
     ctx.fillText(g.ch, 0, 1);
     ctx.restore();
