@@ -7,7 +7,7 @@ const DISC_R = GLYPH_PX * 0.78;    // collected disc radius, fixed
 const GLYPH_R = GLYPH_PX * 0.45;   // collision radius of an unconverted character
 const CREATURE_R0 = 22;            // start radius; max radius = 2 × R0 (diameter never exceeds 2× original)
 const CREATURE_RMAX = CREATURE_R0 * 2;
-const FINISH_SHARE = 0.7;          // ending starts when 70 % of characters are converted
+const FINISH_SHARE = 0.51;         // ending starts when 51 % of characters are converted
 const G = 1600;                    // px/s² at 90° tilt
 const T_STRAIN = 1000, T_OVERLOAD = 2000, T_STACKS = 3000, T_RECOMPOSE = 1100;  // whole ending sequence = 3 s
 const T_FADE = 600, T_HOLD = 300;   // after arranging: disc colour fades away, characters turn black
@@ -37,6 +37,8 @@ let burst = null;
 let discFade = 0;                 // 0 = coloured discs + white characters, 1 = plain black characters
 let motionSource = "none";
 let motionNeedsTap = false;
+const diag = { dm: 0, dmNull: 0, dor: 0, perm: "not asked", since: performance.now() };
+const inApp = /MicroMessenger|WeChat|QQ\/|Weibo|FBAN|FBAV|Instagram|Line\/|Twitter|TikTok|musical_ly|Bytedance|DingTalk|Alipay/i.test(navigator.userAgent);
 const tilt = { x: 0, y: 0, base: null };        // degrees in screen axes; base = neutral holding angle
 const keyTilt = { x: 0, y: 0 };                 // arrow keys tilt on desktop
 const shake = { gx: 0, gy: 0, last: 0, ax: 0, ay: 0, t: 0, events: 0 };   // ax/ay: smoothed screen-axis shake (m/s²)
@@ -110,8 +112,13 @@ function playing() { return state === "READY" || state === "FEEDING"; }
 
 function setHint() {
   const device = motionSource === "device";
-  hint.innerHTML = playing()
-    ? `<span>${device ? "Tilt to roll · shake to bounce" : coarse ? "Shake to feed · or drag" : "Shake · drag · arrow keys tilt"}</span>` : "";
+  let msg = device ? "Tilt to roll · shake to bounce" : coarse ? "Shake to feed · or drag" : "Shake · drag · arrow keys tilt";
+  if (!device && coarse) {
+    if (inApp) msg = "Open this page in Safari or Chrome to use shake · or drag";
+    else if (diag.perm === "denied") msg = "Motion access was blocked · close this tab, reopen it and tap Allow";
+    else if (!motionNeedsTap && performance.now() - diag.since > 3000) msg = "This browser sends no motion data · drag or tap Shake";
+  }
+  hint.innerHTML = playing() ? `<span>${msg}</span>` : "";
   shakeBtn.hidden = !playing();
   motionBtn.hidden = !(playing() && motionNeedsTap && !device);
 }
@@ -130,6 +137,7 @@ function markDevice() {
 
 // Tilt = gravity direction for the creature and every character.
 function onOrientation(e) {
+  diag.dor++;
   if (e.beta == null || e.gamma == null) return;
   markDevice();
   if (tilt.base == null) tilt.base = Math.max(0, Math.min(70, e.beta));
@@ -141,7 +149,9 @@ function onOrientation(e) {
 
 // Shake = sharp acceleration spikes; everything is thrown the opposite way (inertia).
 function onMotion(e) {
+  diag.dm++;
   const a = e.acceleration, g = e.accelerationIncludingGravity;
+  if (!(a && a.x != null) && !(g && g.x != null)) diag.dmNull++;
   let ax, ay;
   if (a && a.x != null) { ax = a.x; ay = a.y; }
   else if (g && g.x != null) {
@@ -184,7 +194,10 @@ function enableSensors() {
   window.addEventListener("devicemotion", onMotion);
 }
 
+let asking = false;
 function requestMotion() {
+  if (asking || !motionNeedsTap) return;
+  asking = true;
   // both asks start inside the tap; iOS grants motion and orientation together, so one "granted" is enough
   const asks = [DeviceMotionEvent.requestPermission()];
   if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function")
@@ -192,8 +205,12 @@ function requestMotion() {
   Promise.allSettled(asks).then((res) => {
     motionNeedsTap = false;
     const ok = res.some((r) => r.status === "fulfilled" && r.value === "granted");
+    diag.perm = ok ? "granted" : res.map((r) => (r.status === "fulfilled" ? r.value : "error: " + (r.reason && r.reason.name))).join("/");
+    if (!ok && res.some((r) => r.status === "fulfilled" && r.value === "denied")) diag.perm = "denied";
+    diag.since = performance.now();
     enableSensors();
     if (!ok) motionSource = "fallback";
+    asking = false;
     setHint();
   });
 }
@@ -202,7 +219,16 @@ function setupInput() {
   if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
     motionNeedsTap = coarse;                          // iOS: permission must come from a tap
     motionBtn.addEventListener("click", requestMotion);
+    // the first tap anywhere also asks, so players who never see the button still get the prompt
+    const firstTap = () => {
+      if (!motionNeedsTap) return;
+      document.removeEventListener("touchend", firstTap, true); document.removeEventListener("click", firstTap, true);
+      requestMotion();
+    };
+    document.addEventListener("touchend", firstTap, true); document.addEventListener("click", firstTap, true);
   }
+  // refresh the hint once we know whether sensor data arrives
+  setTimeout(() => setHint(), 3200);
   enableSensors();
   motionSource = "fallback"; setHint();
 
@@ -582,10 +608,13 @@ function drawBurst(now) {
 const debug = new URLSearchParams(location.search).has("debug");
 function drawDebug() {
   ctx.font = "11px ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "top";
-  const lines = [`source ${motionSource}  events ${shake.events}`, `shake ${shake.ax.toFixed(1)}, ${shake.ay.toFixed(1)} m/s²`,
+  const lines = [`source ${motionSource}  events ${shake.events}`,
+    `motion ${diag.dm} (empty ${diag.dmNull})  orient ${diag.dor}`,
+    `perm ${diag.perm}  ask ${typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function" ? "yes" : "no"}`,
+    `https ${isSecureContext}  inApp ${inApp}  coarse ${coarse}`, `shake ${shake.ax.toFixed(1)}, ${shake.ay.toFixed(1)} m/s²`,
     `tilt ${tilt.x.toFixed(0)}°, ${tilt.y.toFixed(0)}°  base ${tilt.base == null ? "-" : tilt.base.toFixed(0)}`,
     `state ${state}  ${collected}/${need}`];
-  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillRect(6, 40, 230, lines.length * 14 + 6);
+  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillRect(6, 40, 280, lines.length * 14 + 6);
   ctx.fillStyle = "#000"; lines.forEach((l, i) => ctx.fillText(l, 10, 43 + i * 14));
 }
 
