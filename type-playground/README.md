@@ -1,6 +1,8 @@
 # Type Playground — One-Off Build 5 (Sensor Play)
 
-Tilt and shake the phone to move a small black creature. Every character it touches turns into a white glyph on a flat palette disc, and the creature grows. When its diameter reaches the short viewport side minus 48 px, it strains (`> <`, 1.5 s), overloads (`× ×`, 1.5 s), then bursts. The glyph particles scatter and regroup (positions only), and the page switches to a fixed A4 specimen poster for the round's typeface. The poster is black and white only, with one expressive glyph face.
+Tilt and shake the phone. Gravity, inertia and collisions act on the black creature **and** every background character: tilt and everything rolls and piles up; shake and everything is thrown along the shake, bounces off the edges, spins and collides. When the creature touches a character it becomes a white character on a solid palette disc (no outline); discs keep colliding and can stack. The creature grows smoothly to at most 2× its original diameter, and its eyes turn `> <` whenever it hits an edge.
+
+When 90 % of the characters are converted, the 3-second ending runs: 0–1 s trembling with `> <` while every character is pulled toward the creature, 1–2 s `× ×`, 2–3 s the creature bursts and the characters fly into four stacks. The four stacks then burst and redistribute over the poster's four sections (facial expression, title, history, recommended applications), and the static A4 poster replaces them. Only positions and rotations animate; character size never changes.
 
 Live: https://alinamato77.github.io/ixd750/type-playground/
 
@@ -27,17 +29,20 @@ Static HTML + ES modules, Canvas 2D for the game, CSS Grid (12 × 12, A4, contai
 Fonts are served by Adobe Fonts under the kit's domain list (`alinamato77.github.io`, localhost). No font files are in this repo. At start the game calls `document.fonts.load()` for each face and only picks among faces that actually loaded; if none load, it stops rather than substituting.
 
 ## Input
-- Tilt (gravity sensing, `deviceorientation`): the creature rolls downhill like a ball in a tray. The angle you hold the phone at when the round starts counts as level.
-- Shake (`devicemotion`): sharp left–right shakes kick the creature the opposite way (inertia), so it slams into the walls and bounces back (with a short buzz on Android).
+- Tilt (`deviceorientation`) sets the direction of gravity. The angle the phone is held at when the round starts counts as level.
+- Shake (`devicemotion`): acceleration spikes throw the creature and all characters the opposite way (inertia). Short buzz on edge hits (Android).
 - iOS shows an **Enable motion** button for the permission prompt.
-- Fallback (denied/unsupported/desktop): the **Shake** button (three alternating left–right kicks), dragging the creature, or arrow keys.
-- `prefers-reduced-motion`: no tremble, no scatter; a short cross-fade to the poster.
+- Fallback (denied/unsupported/desktop): the **Shake** button (three alternating left–right shakes), dragging the creature, or holding arrow keys to tilt.
+- `prefers-reduced-motion`: no trembling or particle flight; a short cross-fade to the poster.
+
+## Poster
+A4 portrait, white, 12 × 12 grid (12 mm margins, 2 mm gutters), regular weight, black only, the round's typeface throughout. Four vertical sections: facial expression made of punctuation (cols 3–10, rows 1–6), classification 48 pt + typeface name 30 pt (rows 7–8), history 9–10 pt (cols 3–10, rows 9–10), recommended applications 7–8 pt (cols 3–10, rows 11–12). Sizes step down within those ranges only if text would overflow.
 
 ## AI disclosure
 No runtime AI. The history and applications text is a reviewed local paragraph per face (designer, foundry, year, model), not generated at runtime. AI (Claude) was used as a development assistant to write the code and draft that copy; verify the copy against the linked Adobe Fonts pages before submitting.
 
-## Tested (2026-11-30, updated 2026-12-01)
-- Desktop Chrome on localhost: all 9 faces load; drag-feeding runs the full timeline (STRAIN at 0 s, OVERLOAD at 1.5 s, explosion at 3 s); poster renders.
-- All 9 posters checked programmatically: specimen, title, subtitle, history and applications fit their slots without clipping.
-- Simulated sensor events on desktop: tilt rolls the creature, a sideways shove bounces it off the opposite wall; the Shake button takes about 10 presses to fill the creature.
-- **Not yet tested:** real-phone shake over HTTPS (iOS permission flow, Android motion). Test on a device before submitting.
+## Tested (2026-12-01)
+- Desktop Chrome, localhost, simulated sensor events: tilt makes the creature and ~700 characters roll and pile against the edge; the Shake button throws everything; physics step ≈ 1–9 ms and drawing ≈ 2 ms per frame for ~700 characters.
+- Ending order verified: STRAIN → OVERLOAD → EXPLOSION (four stacks) → RECOMPOSE → POSTER; creature radius ends at exactly 2× the start radius. Replay resets everything.
+- All 9 posters fit at full sizes (title 48, name 30, history 10, applications 8 pt).
+- **Not yet tested:** real-phone tilt/shake over HTTPS (iOS permission flow, Android). Test on a device before submitting.
