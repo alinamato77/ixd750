@@ -414,6 +414,24 @@ function prepareSections() {
       g.dx = r.x + (col + 0.5) * r.w / cols; g.dy = r.y + (row + 0.5) * r.h / rows;
     });
   }
+  // poster outline: the outermost characters of each stack burst onto the page edge
+  const pr = R($("poster"));
+  const per = 2 * ((pr.right - pr.left) + (pr.bottom - pr.top));
+  const nOutline = Math.min(Math.round(per / (DISC_R * 1.5)), Math.floor(glyphs.length * 0.3));
+  const outline = [];
+  for (let i = 0; outline.length < nOutline && sections.some((s) => s.ids.length > 1); i++) {
+    const s = sections[i % 4]; if (s.ids.length > 1) outline.push(s.ids.pop());   // pop = outer ring of the heap
+  }
+  const pw = pr.right - pr.left, ph = pr.bottom - pr.top;
+  outline.forEach((gi, i) => {
+    let d = ((i + 0.5) / outline.length) * per;                // even spacing, clockwise from top-left
+    const g = glyphs[gi];
+    if (d < pw) { g.dx = pr.left + d; g.dy = pr.top; }
+    else if ((d -= pw) < ph) { g.dx = pr.right; g.dy = pr.top + d; }
+    else if ((d -= ph) < pw) { g.dx = pr.right - d; g.dy = pr.bottom; }
+    else { d -= pw; g.dx = pr.left; g.dy = pr.bottom - d; }
+  });
+
   // targets on the poster's black parts: each section's discs trace that section's shapes
   const ink = posterInk(2);
   for (const s of sections) {
