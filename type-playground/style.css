@@ -70,7 +70,6 @@ button:focus-visible { outline: 2px solid #0019FF; outline-offset: 2px; }
   transform: rotate(calc(var(--r) * 1deg)); transform-origin: 50% 50%;
   white-space: nowrap;
 }
-.p-comp span::before { content: attr(data-g); }
 
 .p-title {
   grid-column: 1 / 13; grid-row: 7; align-self: end; text-align: center;
