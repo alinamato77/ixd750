@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lucky Malatang</title>
+<meta name="description" content="Build a cozy bowl of malatang, enjoy it with tea, then open a fortune cookie written just for you.">
+<meta name="theme-color" content="#F8DBE4">
+<!--
+  FONTS — Petala (petala-pro) for the interface, Minute (minute) for the fortune slip.
+  Create an Adobe Fonts Web Project with both families, then paste its stylesheet link here, e.g.
+  <link rel="stylesheet" href="https://use.typekit.net/YOUR-PROJECT-ID.css">
+  Until then the site falls back to rounded system fonts (see css/style.css).
+-->
+<link rel="preload" as="image" href="assets/scenes/shop.jpg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 1 · SHOP LANDING -->
+  <section class="scene scene-shop" data-scene="shop" aria-labelledby="shop-title">
+    <div class="scene-backdrop" style="background-image:url(assets/scenes/shop.jpg)" aria-hidden="true"></div>
+    <div class="stage">
+      <img class="stage-bg" src="assets/scenes/shop.jpg" alt="A pastel malatang shop: a smiling chef behind a butter-yellow counter, red noren curtains, a lucky cat and pink tulips." draggable="false">
+      <div class="plaque">
+        <p class="kicker">Lucky Malatang</p>
+        <h1 id="shop-title" tabindex="-1">A little spice. A little luck.</h1>
+        <button class="btn btn-primary" id="start-btn" type="button">Build Malatang</button>
+      </div>
+      <button class="icon-btn sound-toggle stage-sound" type="button" aria-pressed="true" aria-label="Sound on">
+        <img src="assets/ui/sound.png" alt="">
+      </button>
+    </div>
+  </section>
+
+  <!-- 2 · BUILDER -->
+  <section class="scene scene-build" data-scene="build" aria-labelledby="build-title" hidden>
+    <header class="topbar">
+      <button class="btn btn-ghost" id="back-shop" type="button"><img src="assets/ui/back.png" alt="">Back</button>
+      <h1 id="build-title" tabindex="-1">Build your bowl</h1>
+      <button class="icon-btn sound-toggle" type="button" aria-pressed="true" aria-label="Sound on"><img src="assets/ui/sound.png" alt=""></button>
+    </header>
+
+    <main class="lucky-panel build-panel">
+      <div class="preview">
+        <ul class="summary" id="summary" aria-label="Your bowl so far"></ul>
+        <div class="preview-bowl-wrap">
+          <div class="bowl" id="build-bowl" aria-label="Your bowl. Drag ingredients to move them."></div>
+        </div>
+        <div class="sides" aria-label="On the side">
+          <figure class="side side-tea" id="side-tea"></figure>
+          <figure class="side side-fruit" id="side-fruit"></figure>
+        </div>
+      </div>
+
+      <aside class="shelf" aria-label="Menu">
+        <div class="tabs" role="tablist" id="tabs" aria-label="Menu sections"></div>
+        <div class="shelf-body" id="shelf" role="tabpanel" tabindex="-1"></div>
+      </aside>
+    </main>
+
+    <footer class="actionbar">
+      <button class="btn btn-ghost" id="undo-btn" type="button"><img src="assets/ui/undo.png" alt="">Undo</button>
+      <button class="btn btn-ghost" id="reset-btn" type="button"><img src="assets/ui/reset.png" alt="">Reset</button>
+      <p class="hint" id="order-hint"></p>
+      <button class="btn btn-primary" id="order-btn" type="button">Place my order</button>
+    </footer>
+  </section>
+
+  <!-- 5–9 · TABLE -->
+  <section class="scene scene-table" data-scene="table" aria-labelledby="table-title" hidden>
+    <div class="scene-backdrop" style="background-image:url(assets/scenes/table.jpg)" aria-hidden="true"></div>
+    <div class="stage">
+      <img class="stage-bg" src="assets/scenes/table.jpg" alt="" draggable="false">
+      <h1 class="visually-hidden" id="table-title" tabindex="-1">Your table</h1>
+      <p class="table-hint" id="table-hint" aria-live="polite"></p>
+
+      <div class="t-ticket">
+        <img src="assets/props/ticket.png" alt="">
+        <div class="ticket-text">
+          <p class="ticket-name" id="ticket-name"></p>
+          <p class="ticket-meta" id="ticket-meta"></p>
+        </div>
+      </div>
+
+      <button class="t-bowl" id="t-bowl" type="button" aria-label="Take a bite">
+        <span class="bowl" id="table-bowl"></span>
+      </button>
+      <img class="t-chopsticks" id="t-chopsticks" src="assets/props/chopsticks.png" alt="">
+
+      <button class="t-tea" id="t-tea" type="button" aria-label="Take a sip of tea">
+        <img id="t-tea-img" src="assets/tea/jasmine-3.png" alt="">
+      </button>
+
+      <div class="t-fruit" id="t-fruit">
+        <img class="plate" src="assets/props/fruit-plate.png" alt="">
+        <div class="fruit-pile" id="fruit-pile"></div>
+      </div>
+
+      <button class="t-cookie" id="t-cookie" type="button">
+        <img id="t-cookie-img" src="assets/cookie/sealed.png" alt="">
+        <span class="cookie-label" id="cookie-label"></span>
+      </button>
+
+      <div class="table-actions">
+        <button class="btn btn-primary" id="bite-btn" type="button">Take a bite</button>
+        <button class="btn btn-ghost" id="sip-btn" type="button">Take a sip</button>
+      </div>
+
+      <button class="icon-btn sound-toggle stage-sound" type="button" aria-pressed="true" aria-label="Sound on"><img src="assets/ui/sound.png" alt=""></button>
+    </div>
+  </section>
+</div>
+
+<!-- 3 · ORDER CARD -->
+<dialog class="lucky-panel order-card" id="order-dialog" aria-labelledby="order-title">
+  <form method="dialog" id="order-form" novalidate>
+    <h2 id="order-title">Who’s this bowl for?</h2>
+    <label class="field">
+      <span class="visually-hidden">Your name</span>
+      <input id="name-input" name="name" type="text" autocomplete="given-name" maxlength="40" placeholder="Your name" aria-describedby="name-help name-error">
+    </label>
+    <p class="name-help" id="name-help"><span id="name-count">0</span>/24 characters</p>
+    <p class="name-error" id="name-error" role="alert"></p>
+    <div class="made-for">
+      <img src="assets/props/ticket.png" alt="">
+      <p><span>Made for <b id="made-for-name">…</b></span></p>
+    </div>
+    <ul class="order-summary" id="order-summary"></ul>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" type="button" id="keep-editing"><img src="assets/ui/back.png" alt="">Keep editing</button>
+      <button class="btn btn-primary" type="submit" id="confirm-order"><img src="assets/ui/check.png" alt="">That’s me!</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 4 · COOKING -->
+<dialog class="cooking" id="cooking-dialog" aria-labelledby="cooking-text">
+  <div class="cooking-inner">
+    <div class="cooking-bowl">
+      <div class="bowl" id="cooking-bowl"></div>
+      <img class="stir" src="assets/props/chopsticks.png" alt="">
+    </div>
+    <p class="cooking-text" id="cooking-text"></p>
+    <div class="cooking-bar" aria-hidden="true"><span></span></div>
+    <button class="btn btn-ghost" id="skip-cooking" type="button">Skip animation</button>
+  </div>
+</dialog>
+
+<!-- 7–9 · COOKIE -->
+<dialog class="cookie-dialog" id="cookie-dialog" aria-labelledby="cookie-title">
+  <div class="cookie-inner">
+    <h2 id="cookie-title" class="cookie-title">Open your little surprise</h2>
+    <p class="cookie-step" id="cookie-step" aria-live="polite"></p>
+
+    <div class="cookie-stage" id="cookie-stage">
+      <img class="ck ck-opened" id="ck-opened" src="assets/cookie/opened.png" alt="">
+      <div class="ck ck-tab" id="ck-tab"><img src="assets/cookie/tear-tab.png" alt=""></div>
+      <button class="tab-hit" id="tab-hit" type="button" aria-label="Tear open the wrapper"></button>
+      <button class="ck-whole" id="ck-whole" type="button" aria-label="Crack the fortune cookie"><img src="assets/cookie/whole.png" alt=""></button>
+      <img class="ck ck-left" id="ck-left" src="assets/cookie/left.png" alt="">
+      <img class="ck ck-right" id="ck-right" src="assets/cookie/right.png" alt="">
+      <img class="ck-crumbs" id="ck-crumbs" src="assets/cookie/crumbs.png" alt="">
+      <img class="ck-folded" id="ck-folded" src="assets/cookie/folded.png" alt="">
+    </div>
+
+    <div class="fortune-wrap" id="fortune-wrap" hidden>
+      <img class="sparkle s1" src="assets/ui/sparkle.png" alt="">
+      <img class="sparkle s2" src="assets/ui/sparkle.png" alt="">
+      <div class="slip" id="slip">
+        <p class="fortune fortune-to" id="fortune-to"></p>
+        <p class="fortune fortune-msg" id="fortune-msg"></p>
+      </div>
+      <label class="check-row"><input type="checkbox" id="add-date"> Add today’s date to my saved fortune</label>
+      <p class="save-note" id="save-note" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" id="save-fortune" type="button"><img src="assets/ui/heart.png" alt="">Save my fortune</button>
+        <button class="btn btn-primary" id="again-btn" type="button"><img src="assets/ui/add.png" alt="">Make another bowl</button>
+      </div>
+    </div>
+    <button class="icon-btn close-cookie" id="close-cookie" type="button" aria-label="Back to the table"><img src="assets/ui/back.png" alt=""></button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span id="toast-text"></span>
+  <button class="toast-action" id="toast-action" type="button" hidden></button>
+</div>
+<p class="visually-hidden" id="announcer" aria-live="polite"></p>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
