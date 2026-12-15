@@ -60,13 +60,13 @@ export function HomeContent() {
       </Tap>
 
       {/* Search */}
-      <Tap x={20} y={273} w={350} h={46} r={23} label="Search handwritten notes" onTap={go('search')} style={{ background: 'var(--surface-subtle)' }}>
+      <Tap x={20} y={281} w={350} h={46} r={23} label="Search handwritten notes" onTap={go('search')} style={{ background: 'var(--surface-subtle)' }}>
         <Icon name="search" x={15} y={11} size={22} />
         <T x={46} y={13} w={250} s="M14" lh={20} c="var(--ink-placeholder)">Search handwritten notes</T>
       </Tap>
 
       {/* Categories — horizontal scroll */}
-      <div className="no-scrollbar" style={{ position: 'absolute', left: 0, top: 329, width: 390, height: 72, overflowX: 'auto', overflowY: 'hidden' }}>
+      <div className="no-scrollbar" style={{ position: 'absolute', left: 0, top: 340, width: 390, height: 72, overflowX: 'auto', overflowY: 'hidden' }}>
         <div style={{ position: 'relative', width: 702, height: 72 }}>
           {CATEGORIES.map((c) => (
             <Tap key={c.key} x={c.x} y={0} w={92} h={72} fx="scale" label={c.label} onTap={go(c.key)}>
@@ -79,16 +79,17 @@ export function HomeContent() {
         </div>
       </div>
 
-      {/* Italian verbs */}
-      <Tap x={20} y={414} w={169} h={224} r={22} label="Reading list" onTap={go('italianVerbs')} style={{ background: 'var(--card-sky)', overflow: 'hidden' }}>
+      {/* Reading list — cream grid paper */}
+      <Tap x={20} y={424} w={169} h={224} r={22} label="Reading list" onTap={go('italianVerbs')} style={{ background: '#fffce9', overflow: 'hidden' }}>
+        <div aria-hidden style={{ position: 'absolute', left: 0, top: 54, width: 169, height: 160, backgroundImage: 'linear-gradient(rgba(10,10,10,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(10,10,10,0.08) 1px, transparent 1px)', backgroundSize: '20px 20px', backgroundPosition: '16px 0' }} />
         <T x={14} y={12} s="M12">Dec 12</T>
         <Dots />
         <T x={14} y={33} s="B18">Reading list</T>
         {rows.map(([it, en], i) => (
           <div key={i}>
-            <T x={14} y={67 + i * 33} s="B12" c="var(--ink-strong)">{it}</T>
-            <T x={113} y={67 + i * 33} s="B12" c="var(--ink-strong)">{en}</T>
-            <Box x={14} y={93 + i * 33} w={141} h={1} bg="var(--ink)" />
+            <T x={14} y={70 + i * 33} s="B12" c="var(--ink-strong)">{it}</T>
+            <T x={103} y={70 + i * 33} s="B12" c="var(--ink-strong)">{en}</T>
+            <Box x={14} y={96 + i * 33} w={141} h={1} bg="var(--ink)" />
           </div>
         ))}
       </Tap>
@@ -96,15 +97,15 @@ export function HomeContent() {
       {/* Today checklist — or the newest quick note, refreshed after a save */}
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.div key={latest ? latest.id : 'today'} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 20 }}
-          style={{ position: 'absolute', left: 201, top: 414, width: 169, height: 113 }}>
+          style={{ position: 'absolute', left: 201, top: 427, width: 169, height: 113 }}>
           {latest ? (
-            <Tap x={0} y={0} w={169} h={113} r={22} label={latest.title} onTap={() => go2(QUICK[latest.kind], latest)} style={{ background: '#fff', boxShadow: 'inset 0 0 0 3px #000', overflow: 'hidden' }}>
+            <Tap x={0} y={0} w={169} h={113} r={22} label={latest.title} onTap={() => go2(QUICK[latest.kind], latest)} style={{ background: '#fff', border: '3px dashed #000', boxSizing: 'border-box', overflow: 'hidden' }}>
               <T x={14} y={13} s="B12">Dec 13 · Personal</T>
               <Dots y={20} />
               <T x={14} y={40} w={140} s="B13" lh={18} style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{latest.title}</T>
             </Tap>
           ) : (
-            <Tap x={0} y={0} w={169} h={113} r={22} label="Today" onTap={go('today')} style={{ background: '#fff', boxShadow: 'inset 0 0 0 3px #000', overflow: 'hidden' }}>
+            <Tap x={0} y={0} w={169} h={113} r={22} label="Today" onTap={go('today')} style={{ background: '#fff', border: '3px dashed #000', boxSizing: 'border-box', overflow: 'hidden' }}>
               <T x={14} y={13} s="B12">Today</T>
               <Dots y={20} />
               {checklist.slice(0, 2).map((it, i) => (
@@ -120,7 +121,7 @@ export function HomeContent() {
       </AnimatePresence>
 
       {/* Expenses */}
-      <Tap x={201} y={535} w={169} h={177} r={22} label="Expenses" onTap={go('expenses')} style={{ background: 'var(--card-lime)', overflow: 'hidden' }}>
+      <Tap x={201} y={552} w={169} h={177} r={22} label="Expenses" onTap={go('expenses')} style={{ background: '#c7e777', overflow: 'hidden' }}>
         <T x={14} y={12} s="M12">Dec 11</T>
         <Dots />
         <T x={14} y={33} s="B18">Expenses</T>
@@ -131,7 +132,7 @@ export function HomeContent() {
       </Tap>
 
       {/* Canvas */}
-      <Tap x={20} y={649} w={169} h={89} r={22} label="Canvas" onTap={go('canvas')} style={{ background: 'var(--card-gray)', overflow: 'hidden' }}>
+      <Tap x={22} y={665} w={169} h={89} r={22} label="Canvas" onTap={go('canvas')} style={{ background: '#75c0e0', overflow: 'hidden' }}>
         <T x={14} y={12} s="M12">Dec 13</T>
         <T x={77} y={6} s="B18">Canvas</T>
         <Img hash={IMAGES.doodle} x={18} y={28} w={132} h={58} crop={[1, 0, 0.46, 0.25]} />

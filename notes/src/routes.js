@@ -85,7 +85,7 @@ export const ROUTES = {
   R05b: { back: ['R02', 'fade', 'replace'], edit: ['R04', 'card'], sources: ['R03', 'push'], expand: ['R04', 'card'], selectRow: ['R05', 'sheet'] },
   R06m: { reviewLater: ['C06L', 'fade', 'backTo'] },
   R09m: { sources: ['R03', 'push'], expand: ['R04', 'card'], back: HOME, undo: ['C06L', 'fade', 'replace'] },
-  R06: { reviewLater: ['R11', 'fade', 'backTo'], askTeammate: ['W03', 'push'] },
+  R06: { editManually: ['R07', 'fade', 'replace'], reviewLater: ['R11', 'fade', 'backTo'], askTeammate: ['W03', 'push'] },
   R08: { confirm: ['W10', 'fade', 'replace'], keepUnresolved: ['R01', 'fade', 'backTo'], askTeammate: ['W02', 'push'] },
   R09: { selectRow: ['R05', 'sheet'], sources: ['R03', 'push'], expand: ['R04', 'card'], undo: ['R11', 'fade', 'replace'], timeout: ['R02', 'fade', 'replace'], back: HOME },
   R10: { export: 'BACK' },

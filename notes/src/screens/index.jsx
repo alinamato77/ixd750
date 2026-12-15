@@ -17,7 +17,7 @@ import More from './overlays/More';
 import { P01, P02, P03, P04, P05 } from './profile/Profile';
 import { CanvasEditor, ChecklistEditor, ChooseTemplate, Discard, HandwritingEditor, MemoEditor, NotebookEditor, QuickCreate, SavedChecklist, TextEditor } from './quick/Quick';
 import CheckQuantity from './review/CheckQuantity';
-import { CheckWord, CheckWordMulti, CorrectWord, LowConfidence } from './review/CheckWord';
+import { CheckWordMulti, CorrectWord, LowConfidence, ReviewSuggestion } from './review/CheckWord';
 import CopySheet from './review/CopySheet';
 import EditNote from './review/EditNote';
 import Export from './review/Export';
@@ -33,7 +33,7 @@ export const SCREENS = {
   More, FormatText, FormatColor,
   // Review & Reuse
   R01: Inbox, R11, R11e, R02, R02b, R03: OriginalPage, R03b: SourceUnavailable, R04: EditNote, R05: CopySheet, R05b,
-  R06: CheckWord, R07: CorrectWord, R06m: CheckWordMulti, R06m3: () => <CheckWordMulti params={{ index: 2 }} />, R06L: LowConfidence, R08: CheckQuantity, R09, R09m, R10: Export,
+  R06: ReviewSuggestion, R07: CorrectWord, R06m: CheckWordMulti, R06m3: () => <CheckWordMulti params={{ index: 2 }} />, R06L: LowConfidence, R08: CheckQuantity, R09, R09m, R10: Export,
   // Capture
   C01: Camera, C01b: ChoosePhoto, C02: (p) => <Camera {...p} params={{ detected: true }} />, C03: Blurred, C04: Crop, C04a: Consent, C05: Reading,
   C06: DraftText, C06L: DraftLong, C07: DraftTable, C08: SaveNote, C09: CouldNotRead, C09b: AIUnavailable, C10: Saved, C10b: ImageSaved,

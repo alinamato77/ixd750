@@ -129,6 +129,55 @@ export function CheckWord({ focus = false, params = {} }) {
 }
 
 export const CorrectWord = (p) => <CheckWord focus {...p} />;
+
+const Initial = ({ word, color }) => (
+  <span><span style={{ color }}>{word[0]}</span>{word.slice(1)}</span>
+);
+
+/** R06 — Review AI suggestion: saved text → AI suggestion, the first letter marked, and why the AI suggests it. */
+export function ReviewSuggestion() {
+  const { route } = useNav();
+  const { log, word } = useStore();
+  const apply = useApplyCorrection();
+  const saved = word.status === 'needs' ? word.value : NOTE.flagged;
+  const use = () => { log(`Ivy changed “${saved}” to “${NOTE.suggestion}” (AI suggestion)`); apply(NOTE.suggestion); };
+  return (
+    <Screen bg="var(--surface-subtle)">
+      <Box x={0} y={0} w={390} h={317} bg="#ededed" clip>
+        <Img hash={IMAGES.italianVerbs} x={0} y={-4} w={390} h={520} fit="cover" />
+        <motion.div animate={{ opacity: [1, 0.55, 1] }} transition={{ duration: 1.6, repeat: Infinity }}
+          style={{ position: 'absolute', left: 276, top: 118, width: 75, height: 42, borderRadius: 8, background: 'rgba(255,188,153,0.18)', border: '2px solid #c2541e' }}>
+          <div style={{ position: 'absolute', left: -8, top: -8, width: 16, height: 16, borderRadius: 8, background: '#c2541e' }} />
+        </motion.div>
+      </Box>
+      <Box x={0} y={280} w={390} h={460} style={{ ...card, borderRadius: '32px 32px 0 0' }}>
+        <T x={20} y={23} s="B11" lh={14} ls="0.44px" c="#c2541e">AI SUGGESTION  ·  1 OF 1</T>
+        <T x={20} y={47} w={350} s="B23" lh={32} c="#0a0a0a">Check the first letter</T>
+        <Box x={20} y={95} w={350} h={90} r={19} bg="#fff">
+          <T x={0} y={14} w={154} s="R13" al="center" c="#191919">Saved text</T>
+          <T x={196} y={14} w={154} s="R13" al="center" c="#191919">AI suggestion</T>
+          <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 36, width: 154, margin: 0, textAlign: 'center', fontWeight: 700, fontSize: 27, lineHeight: '35px', color: '#191919' }}><Initial word={saved} color="#cf352a" /></motion.p>
+          <motion.p initial={{ x: -8, opacity: 0 }} animate={{ x: [0, 4, 0], opacity: 1 }} transition={{ x: { duration: 1.4, repeat: Infinity, delay: 0.6 }, opacity: { delay: 0.2 } }} style={{ position: 'absolute', left: 153, top: 31, width: 44, margin: 0, textAlign: 'center', fontSize: 22, lineHeight: '29px', color: '#191919' }}>→</motion.p>
+          <motion.p initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 16, delay: 0.35 }} style={{ position: 'absolute', left: 196, top: 36, width: 154, margin: 0, textAlign: 'center', fontWeight: 700, fontSize: 27, lineHeight: '35px', color: '#191919' }}><Initial word={NOTE.suggestion} color="#c2541e" /></motion.p>
+        </Box>
+        <Icon name="sparkle" x={15} y={203} size={26} color="#191919" />
+        <T x={44} y={204} w={290} s="B15" c="#191919">Why this suggestion?</T>
+        <Img hash={IMAGES.mascot} x={339} y={198} w={30} h={30} />
+        <T x={20} y={228} w={350} s="R15" c="#191919">“Typo” matches the start of “Typographic.”</T>
+        <Button x={20} y={288} w={350} h={48} label="Use suggestion" onTap={use} />
+        <Button x={20} y={346} w={171} kind="secondary" onGrey label="Edit manually" onTap={() => route('R06', 'editManually')} />
+        <Button x={199} y={346} w={171} kind="secondary" onGrey label="Review later" onTap={() => route('R06', 'reviewLater')} />
+      </Box>
+      <Tap x={116} y={682} w={158} h={36} r={18} label="Ask a teammate" onTap={() => route('R06', 'askTeammate')}>
+        <T x={0} y={8} w={158} s="B15" al="center" c="var(--ink-strong)" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Ask a teammate</T>
+      </Tap>
+      <StatusBar />
+      <PageHeader light more="note" />
+      <BottomNav />
+      <HomeIndicator />
+    </Screen>
+  );
+}
 export function CheckWordMulti({ params = {} }) {
   const index = params.index ?? 1;
   const { long, setLong } = useStore();
