@@ -1,0 +1,90 @@
+/* Note Manage · V6.3 — design tokens (mirrors Figma variables / styles).
+   Change a value here and every screen follows. */
+:root {
+  /* Surfaces */
+  --bg-default: #ffffff;
+  --surface-subtle: #f2f2f2;
+  --surface-pressed: #e3e3e3;
+  --surface-grid: #fffce9; /* grid sheet */
+  --surface-ai: radial-gradient(120% 120% at 0% 0%, #f3f3f3 45%, #fdf9c8 105%);
+
+  /* Ink */
+  --ink: #0a0a0a;
+  --ink-strong: #191919;
+  --ink-secondary: #525252;
+  --ink-meta: #505050;
+  --ink-label: #6b6b6b;
+  --ink-placeholder: #575757;
+  --hairline: rgba(10, 10, 10, 0.08);
+
+  /* Actions */
+  --action-primary: #191919;
+  --action-primary-pressed: #3a3a3a;
+  --state-selected: #0a0a0a;
+
+  /* Feedback */
+  --warning-surface: #fff5ae; /* uncertain word */
+  --warning-wave: #cf352a;
+  --warning-count: #942f17;
+
+  /* Category colours (Home cards) */
+  --card-sky: #75c0e0;
+  --card-lime: #a5d05a;
+  --card-lime-dark: #83ab43;
+  --card-gray: #efefef;
+
+  /* Radius */
+  --r-card: 22px;
+  --r-pill: 999px;
+  --r-row: 12px;
+  --r-sheet: 32px;
+
+  /* Elevation */
+  --shadow-nav: 0 3px 18px rgba(0, 0, 0, 0.09);
+  --shadow-sheet: 0 -4px 24px rgba(0, 0, 0, 0.1);
+
+  /* Type */
+  --font: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif;
+  --font-display: 'Montserrat', 'DM Sans Variable', sans-serif;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body, #root { margin: 0; height: 100%; }
+body {
+  font-family: var(--font);
+  font-variation-settings: 'opsz' 14; /* Figma uses DM Sans at optical size 14 */
+  color: var(--ink);
+  background: #e9e9ec;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+p { margin: 0; }
+img { -webkit-user-drag: none; user-select: none; }
+
+/* Type scale from the V6.3 brief (§4) */
+.t-display   { font-weight: 900; font-size: 30px; color: var(--ink-strong); }
+.t-screen    { font-weight: 900; font-size: 22px; color: var(--ink-strong); }
+.t-header    { font-weight: 900; font-size: 17px; color: var(--ink-strong); }
+.t-card      { font-weight: 900; font-size: 19px; color: var(--ink-strong); }
+.t-body      { font-weight: 700; font-size: 18px; color: var(--ink-strong); }
+.t-secondary { font-weight: 500; font-size: 15px; }
+.t-meta      { font-weight: 500; font-size: 14px; color: var(--ink-meta); }
+.t-button    { font-weight: 700; font-size: 15px; }
+.t-caption   { font-weight: 700; font-size: 12px; color: var(--ink-label); }
+
+/* Uncertain word: butter highlight + red wavy underline */
+.uncertain {
+  background: var(--warning-surface);
+  border-radius: 8px;
+  padding: 0 4px;
+  text-decoration: underline wavy var(--warning-wave);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@keyframes caret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+[data-reduce-motion] * { scroll-behavior: auto !important; }
