@@ -106,7 +106,7 @@ export function TextEditor() {
   const { route, reset } = useNav();
   const { format } = useStore();
   const save = useSaveQuick();
-  const [text, setText] = useState('Call the landlord about the heater');
+  const [text, setText] = useState('');
   const [initial] = useState(text);
   const lines = text.split('\n');
   const indent = format.list ? 26 : 0;
